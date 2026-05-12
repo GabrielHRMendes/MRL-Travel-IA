@@ -1,0 +1,17 @@
+AIRPORT_TO_CITY = {
+    "CNF": "Belo Horizonte",
+    "POA": "Gramado",
+    "BPS": "Porto Seguro",
+    "NAT": "Natal",
+    "REC": "João Pessoa",
+    "JJD": "Jericoacoara",
+    "AJU": "Aracaju",
+    "SSA": "Salvador",
+    "MCZ": "Maceió",
+    "FOR": "Fortaleza",
+    "GIG": "Rio de Janeiro",
+    "SDU": "Rio de Janeiro",
+    "GRU": "São Paulo",
+    "CGH": "São Paulo",
+    "VCP": "Campinas",
+}
