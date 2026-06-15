@@ -26,7 +26,7 @@ export function generateCheckinMessage(data: CheckinData): string {
   const seat = valueOrDefault(data.seat);
 
   const carryOn =
-    data.flightType === "internacional"
+    data.flightType.toLowerCase() === "internacional"
       ? "Verifique condições"
       : "1 Bagagem de 10kg";
 

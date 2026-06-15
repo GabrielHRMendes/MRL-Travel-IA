@@ -24,7 +24,7 @@ type Props = {
 function ProposalCard({ data }: Props) {
   return (
     <div
-      className="overflow-hidden rounded-[32px] bg-white font-[var(--font-manrope)] text-slate-900 shadow-lg shadow-slate-200/70"
+      className="proposal-card-light overflow-hidden rounded-[32px] bg-white font-[var(--font-manrope)] text-slate-900 shadow-lg shadow-slate-200/70"
       style={{
         width: PROPOSAL_EXPORT_WIDTH,
         height: PROPOSAL_EXPORT_HEIGHT,
@@ -86,17 +86,17 @@ export default function VisualProposal({
 
   return (
     <section className="animate-fade-in space-y-4">
-      <div className="rounded-3xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-200/60">
+      <div className="rounded-3xl border border-[#314158] bg-[#172338] p-3 shadow-[0_18px_45px_rgba(0,0,0,0.28)]">
         <div className="mb-3 space-y-3">
           <div className="flex items-start gap-3">
-            <div className="text-[#0B3D91]">
+            <div className="text-[#38BDF8]">
               <FileText className="h-5 w-5" strokeWidth={2.2} />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-[#344054]">
+              <h3 className="text-base font-extrabold text-slate-100">
                 Preview da proposta visual
               </h3>
-              <p className="mt-0.5 text-xs font-medium leading-relaxed text-slate-500">
+              <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#93A4B8]">
                 Atualiza automaticamente conforme os campos são editados.
               </p>
             </div>
@@ -109,7 +109,7 @@ export default function VisualProposal({
           />
         </div>
 
-        <div className="rounded-3xl border border-slate-200 bg-[#F8FAFC] p-2 shadow-inner">
+        <div className="rounded-3xl border border-[#314158] bg-[#0D1728] p-2 shadow-inner shadow-black/40">
           <div
             className="mx-auto overflow-hidden"
             style={{

@@ -1,4 +1,4 @@
-import { BedDouble, Coffee, Hotel, Moon } from "lucide-react";
+import { BedDouble, Coffee, Hotel, MapPin, Moon } from "lucide-react";
 import type { VisualProposalHotel } from "@/types/proposal";
 
 type Props = {
@@ -56,6 +56,17 @@ export default function HotelSummary({ hotel }: Props) {
             {display(hotel.nights)}
           </p>
         </div>
+        {hotel.eventDistanceLabel && (
+          <div className="col-span-2 rounded-xl bg-[#FFF7ED] px-3 py-3">
+            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-normal text-[#C2410C]">
+              <MapPin className="h-4 w-4" strokeWidth={2.2} />
+              <span>Próximo ao evento</span>
+            </div>
+            <p className="mt-1 text-xs font-bold leading-snug text-slate-800">
+              Distância até o evento: {hotel.eventDistanceLabel}
+            </p>
+          </div>
+        )}
       </div>
     </section>
   );

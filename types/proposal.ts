@@ -36,13 +36,31 @@ export type VisualProposalHotel = {
   room: string;
   mealPlan: string;
   nights?: string;
+  eventDistanceLabel?: string;
 };
 
 export type VisualProposalPrice = {
   total: string;
+  originalTotal?: string;
+  promotionalTotal?: string;
+  dePrice?: number | null;
+  porPrice?: number | null;
+  originalPrice?: number | null;
+  promotionalPrice?: number | null;
+  usedDiscountCoupon?: boolean;
+  usedCouponDiscount?: boolean;
+  couponCode?: string;
+  hasDiscountCoupon?: boolean;
+  promotionLabel?: string;
   installments?: string;
   cashLabel?: string;
   cardLabel?: string;
+  payingPassengers?: number;
+  nonPayingInfants?: number;
+  pricePerPerson?: number | null;
+  pricePerPersonLabel?: string;
+  passengerBreakdownLabel?: string;
+  perPersonWarning?: string;
 };
 
 export type VisualProposalData = {

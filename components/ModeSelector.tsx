@@ -13,7 +13,7 @@ export default function ModeSelector({
 }: ModeSelectorProps) {
   return (
     <div className="space-y-2">
-      <label className="block text-sm font-semibold text-[#344054]">
+      <label className="block text-sm font-semibold text-[#C7D2E1]">
         Tipo de atendimento
       </label>
       <div className="flex gap-3">
@@ -28,19 +28,19 @@ export default function ModeSelector({
                 flex-1 py-3 px-4 rounded-xl text-sm font-semibold border-2 transition-all duration-300 ease-out
                 ${
                   isSelected
-                    ? "border-[#0B3D91] bg-[#0B3D91]/5 text-[#0B3D91] shadow-md shadow-[#0B3D91]/10 ring-2 ring-[#0B3D91]/20"
-                    : "border-slate-200 bg-white text-[#344054] hover:border-[#0B3D91]/40 hover:bg-[#EAF2FF]/50"
+                    ? "border-[#38BDF8] bg-[#123A68] text-white shadow-md shadow-[#38BDF8]/10 ring-2 ring-[#38BDF8]/20"
+                    : "border-[#26364A] bg-[#0F1A2C] text-slate-300 hover:border-[#38BDF8]/60 hover:bg-[#172338]"
                 }
               `}
             >
               <div className="flex items-center justify-center gap-2">
                 <div
                   className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all duration-300 ${
-                    isSelected ? "border-[#0B3D91]" : "border-slate-300"
+                    isSelected ? "border-[#38BDF8]" : "border-[#52657D]"
                   }`}
                 >
                   {isSelected && (
-                    <div className="w-2 h-2 rounded-full bg-[#0B3D91] animate-scale-in" />
+                    <div className="w-2 h-2 rounded-full bg-[#38BDF8] animate-scale-in" />
                   )}
                 </div>
                 {mode}

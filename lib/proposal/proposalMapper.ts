@@ -7,7 +7,16 @@ import type {
   VisualProposalFlight,
   VisualProposalHotel,
 } from "@/types/proposal";
+import { passengerLabelWithFallback } from "@/lib/passengers";
+import { formatCurrencyBRL } from "@/lib/currency";
+import { formatEventDistanceLabel } from "@/lib/hotelDoEvent";
 import { calculateNightsFromPeriod } from "./dateUtils";
+import { normalizeProposalPricing } from "./discountPricing";
+import {
+  calculatePerPersonPrice,
+  selectBudgetTotalForPerPerson,
+  selectHotelDoTotalForPerPerson,
+} from "./perPersonPricing";
 import { cleanDisplayText, normalizeMealPlan } from "./proposalTextSanitizer";
 
 const visualProposalRequiredMessage =
@@ -15,6 +24,17 @@ const visualProposalRequiredMessage =
 
 function clean(value?: string | number) {
   return cleanDisplayText(String(value ?? ""));
+}
+
+function budgetPricing(data: BudgetData) {
+  return normalizeProposalPricing({
+    usedDiscountCoupon: data.usedDiscountCoupon,
+    usedCouponDiscount: data.usedCouponDiscount,
+    couponCode: data.couponCode,
+    dePrice: data.dePrice,
+    porPrice: data.porPrice,
+    totalPrice: data.totalPrice,
+  });
 }
 
 function getPassengerLabel(count: number) {
@@ -66,12 +86,14 @@ function mapHotelDoHotel(data: HotelDoData): VisualProposalHotel | undefined {
   }
 
   const nights = calculateNightsFromPeriod(data.periodo);
+  const eventDistanceLabel = formatEventDistanceLabel(data);
 
   return {
     name: clean(data.hotel),
     room: clean(data.quarto),
     mealPlan: normalizeMealPlan(data.alimentacao),
     nights: nights ? `${nights} noites` : "A confirmar",
+    eventDistanceLabel: eventDistanceLabel || undefined,
   };
 }
 
@@ -91,13 +113,16 @@ function itemLabelForBudget(item: IncludedItem, data: BudgetData) {
 }
 
 function itemLabelForHotelDo(item: IncludedItem, data: HotelDoData) {
-  const passengers = data.quantidade_passageiros || 0;
+  const eligiblePassengers =
+    data.adultsCount + data.childrenCount || data.quantidade_passageiros || 0;
+  const carryOnBags = data.carryOnBags || String(eligiblePassengers || "");
+  const personalItems = data.personalItems || String(eligiblePassengers || "");
   const mealPlan = normalizeMealPlan(data.alimentacao);
   const labels: Partial<Record<IncludedItemKey, string>> = {
-    carry_on: passengers
-      ? `Bagagem de mão (10kg): ${passengers}`
+    carry_on: carryOnBags
+      ? `Bagagem de mão (10kg): ${carryOnBags}`
       : item.label,
-    personal_item: passengers ? `Mochila ou bolsa: ${passengers}` : item.label,
+    personal_item: personalItems ? `Mochila ou bolsa: ${personalItems}` : item.label,
     breakfast: mealPlan || item.label,
   };
 
@@ -157,11 +182,11 @@ function buildHotelDoIncludedItems(
     "Passagem aérea",
     clean(data.hotel) ? "Hospedagem" : "",
     "Taxas de embarque",
-    data.quantidade_passageiros
-      ? `Bagagem de mão (10kg): ${data.quantidade_passageiros}`
+    (data.carryOnBags || data.quantidade_passageiros)
+      ? `Bagagem de mão (10kg): ${data.carryOnBags || data.quantidade_passageiros}`
       : "Bagagem de mão",
-    data.quantidade_passageiros
-      ? `Mochila ou bolsa: ${data.quantidade_passageiros}`
+    (data.personalItems || data.quantidade_passageiros)
+      ? `Mochila ou bolsa: ${data.personalItems || data.quantidade_passageiros}`
       : "Mochila ou bolsa",
     mealPlan,
     data.translado_incluso ? "Transfer" : "",
@@ -203,10 +228,10 @@ export function validateBudgetForVisualProposal(
   if (
     !clean(data.destination) ||
     !clean(data.period) ||
-    !clean(data.passengers) ||
+    !passengerLabelWithFallback(data, data.passengersLabel, data.passengers) ||
     isFlightIncomplete(data.outboundFlight) ||
     isFlightIncomplete(data.returnFlight) ||
-    !clean(data.totalPrice)
+    !budgetPricing(data).finalFormatted
   ) {
     return visualProposalRequiredMessage;
   }
@@ -230,7 +255,7 @@ export function validateHotelDoForVisualProposal(
     !data.quantidade_passageiros ||
     isHotelDoFlightIncomplete(data, "ida") ||
     isHotelDoFlightIncomplete(data, "volta") ||
-    !clean(data.valor_total)
+    !formatCurrencyBRL(data.valor_total)
   ) {
     return visualProposalRequiredMessage;
   }
@@ -250,13 +275,25 @@ export function mapBudgetToVisualProposal(
   includedItems?: IncludedItem[]
 ): VisualProposalData {
   const airline = clean(data.airline) || "Companhia a confirmar";
+  const pricing = budgetPricing(data);
+  const perPerson = calculatePerPersonPrice({
+    totalPrice: selectBudgetTotalForPerPerson({
+      porPrice: data.porPrice,
+      totalPrice: data.totalPrice,
+    }),
+    adultsCount: data.adultsCount,
+    childrenCount: data.childrenCount,
+    infantsCount: data.infantsCount,
+  });
 
   return {
     agencyName: "MRL Travel",
     title: "PROPOSTA DE VIAGEM",
     destination: clean(data.destination),
     period: clean(data.period),
-    passengers: clean(data.passengers),
+    passengers: clean(
+      passengerLabelWithFallback(data, data.passengersLabel, data.passengers)
+    ),
     proposalTemplate: "compact",
     flights: [
       mapFlight("IDA", data.outboundFlight, airline),
@@ -265,10 +302,32 @@ export function mapBudgetToVisualProposal(
     hotel: mapHotel(data),
     includedItems: buildBudgetIncludedItems(data, includedItems),
     price: {
-      total: clean(data.totalPrice),
+      total: clean(pricing.finalFormatted),
+      originalTotal: pricing.showDiscountBlock
+        ? clean(pricing.originalFormatted)
+        : undefined,
+      promotionalTotal: clean(pricing.promotionalFormatted) || undefined,
+      dePrice: pricing.originalAmount,
+      porPrice: pricing.promotionalAmount,
+      originalPrice: pricing.originalAmount,
+      promotionalPrice: pricing.promotionalAmount,
+      usedDiscountCoupon: pricing.usedDiscountCoupon,
+      couponCode: pricing.couponCode || undefined,
+      hasDiscountCoupon: pricing.showDiscountBlock,
+      promotionLabel: pricing.showDiscountBlock
+        ? data.couponCode
+          ? `Cupom ${clean(data.couponCode)} aplicado`
+          : "Cupom de desconto aplicado"
+        : undefined,
       installments: "10x sem juros no cartão",
       cashLabel: "Melhor opção",
       cardLabel: "Parcelamento no cartão",
+      payingPassengers: perPerson.payingPassengers,
+      nonPayingInfants: perPerson.nonPayingInfants,
+      pricePerPerson: perPerson.pricePerPerson,
+      pricePerPersonLabel: perPerson.pricePerPersonLabel,
+      passengerBreakdownLabel: perPerson.passengerBreakdownLabel,
+      perPersonWarning: perPerson.warning,
     },
     notes: [
       "Cotação sujeita a alteração",
@@ -282,13 +341,27 @@ export function mapHotelDoToVisualProposal(
   includedItems?: IncludedItem[]
 ): VisualProposalData {
   const airline = clean(data.airline) || "Companhia a confirmar";
+  const perPerson = calculatePerPersonPrice({
+    totalPrice: selectHotelDoTotalForPerPerson({
+      totalPrice: data.valor_total,
+      finalPrice: data.totalPrice,
+      manualTotalPrice: (
+        data as HotelDoData & { manualTotalPrice?: string | number | null }
+      ).manualTotalPrice,
+    }),
+    adultsCount: data.adultsCount,
+    childrenCount: data.childrenCount,
+    infantsCount: data.infantsCount,
+  });
 
   return {
     agencyName: "MRL Travel",
     title: "PROPOSTA DE VIAGEM",
     destination: clean(data.destino),
     period: clean(data.periodo),
-    passengers: getPassengerLabel(data.quantidade_passageiros),
+    passengers:
+      passengerLabelWithFallback(data, data.passengersLabel, data.passengers) ||
+      getPassengerLabel(data.quantidade_passageiros),
     proposalTemplate: "compact",
     flights: [
       {
@@ -317,10 +390,16 @@ export function mapHotelDoToVisualProposal(
     hotel: mapHotelDoHotel(data),
     includedItems: buildHotelDoIncludedItems(data, includedItems),
     price: {
-      total: clean(data.valor_total),
+      total: clean(formatCurrencyBRL(data.valor_total)),
       installments: `${data.parcelas || 10}x sem juros no cartão`,
       cashLabel: "Melhor opção",
       cardLabel: "Parcelamento no cartão",
+      payingPassengers: perPerson.payingPassengers,
+      nonPayingInfants: perPerson.nonPayingInfants,
+      pricePerPerson: perPerson.pricePerPerson,
+      pricePerPersonLabel: perPerson.pricePerPersonLabel,
+      passengerBreakdownLabel: perPerson.passengerBreakdownLabel,
+      perPersonWarning: perPerson.warning,
     },
     notes: [
       "Cotação sujeita a alteração",

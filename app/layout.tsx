@@ -30,7 +30,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body className={`${manrope.variable} antialiased`}>{children}</body>
+      <body className={`${manrope.variable} bg-[#07111F] text-slate-100 antialiased`}>
+        {children}
+      </body>
     </html>
   );
 }

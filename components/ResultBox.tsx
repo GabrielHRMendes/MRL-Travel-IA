@@ -27,15 +27,15 @@ export default function ResultBox({ output }: ResultBoxProps) {
             />
           </svg>
         </div>
-        <h3 className="text-base font-bold text-[#344054]">
+        <h3 className="text-base font-bold text-slate-100">
           Mensagem gerada
         </h3>
       </div>
 
       <div className="relative group">
-        <div className="absolute -inset-0.5 bg-gradient-to-r from-[#0B3D91]/20 to-[#16A34A]/20 rounded-2xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
-        <div className="relative bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <pre className="whitespace-pre-wrap text-sm text-[#344054] font-[inherit] leading-relaxed break-words">
+        <div className="absolute -inset-0.5 bg-gradient-to-r from-[#38BDF8]/20 to-[#22C55E]/20 rounded-2xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
+        <div className="relative rounded-2xl border border-[#314158] bg-[#0D1728] p-5 shadow-sm">
+          <pre className="whitespace-pre-wrap text-sm text-[#DCE7F5] font-[inherit] leading-relaxed break-words">
             {output}
           </pre>
         </div>

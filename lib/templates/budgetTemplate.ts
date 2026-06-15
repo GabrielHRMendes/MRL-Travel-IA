@@ -1,7 +1,17 @@
 import { BudgetData, FlightInfo } from "@/types/budget";
+import { passengerLabelWithFallback } from "@/lib/passengers";
+import { formatCurrencyBRL, parseCurrencyInput } from "@/lib/currency";
 
 function valueOrDefault(value: string, fallback = "") {
   return value && value.trim() ? value.trim() : fallback;
+}
+
+function formatBudgetPrice(value: unknown) {
+  return formatCurrencyBRL(value as string | number | null | undefined);
+}
+
+function numericBudgetPrice(value: unknown) {
+  return parseCurrencyInput(value as string | number | null | undefined);
 }
 
 function flightLine(label: "IDA" | "VOLTA", icon: string, flight: FlightInfo) {
@@ -12,12 +22,17 @@ function flightLine(label: "IDA" | "VOLTA", icon: string, flight: FlightInfo) {
 
 export function generateBudgetMessage(data: BudgetData): string {
   const lines: string[] = [];
+  const passengers = passengerLabelWithFallback(
+    data,
+    data.passengersLabel,
+    data.passengers
+  );
 
   lines.push(`*Destino:* ${data.destination}`);
   lines.push("");
   lines.push(`*Período:* ${data.period}`);
   lines.push("");
-  lines.push(`👤 ${data.passengers}`);
+  lines.push(`👤 ${passengers}`);
   lines.push("");
   lines.push("Os itens abaixo já estão inclusos");
   lines.push("");
@@ -40,11 +55,33 @@ export function generateBudgetMessage(data: BudgetData): string {
     lines.push("");
   }
 
+  const dePrice = formatBudgetPrice(data.dePrice);
+  const porPrice =
+    formatBudgetPrice(data.porPrice) || formatBudgetPrice(data.totalPrice);
+  const originalAmount = numericBudgetPrice(data.dePrice);
+  const promotionalAmount = numericBudgetPrice(data.porPrice);
+  const hasValidCouponDiscount =
+    (data.usedDiscountCoupon || data.usedCouponDiscount) &&
+    originalAmount !== null &&
+    promotionalAmount !== null &&
+    originalAmount > promotionalAmount;
+
   lines.push("💰💳 Condição promocional:");
   lines.push("");
-  lines.push(
-    `Por: *${data.totalPrice} em até 10x sem juros no cartão de crédito*`
-  );
+
+  if (hasValidCouponDiscount && dePrice && porPrice) {
+    lines.push(
+      data.couponCode
+        ? `Cupom aplicado: *${data.couponCode}*`
+        : "Cupom de desconto aplicado"
+    );
+    lines.push(`De: ~${dePrice}~`);
+    lines.push(`Por: *${porPrice} em até 10x sem juros no cartão de crédito*`);
+  } else {
+    lines.push(
+      `Por: *${porPrice} em até 10x sem juros no cartão de crédito*`
+    );
+  }
   lines.push("");
   lines.push("> • Parcelamento no boleto sujeito a análise de crédito");
   lines.push("");
@@ -78,7 +115,9 @@ export function validateBudgetData(data: BudgetData): string | null {
 
   if (!data.destination.trim()) missing.push("Destino");
   if (!data.period.trim()) missing.push("Período");
-  if (!data.passengers.trim()) missing.push("Passageiros");
+  if (!passengerLabelWithFallback(data, data.passengersLabel, data.passengers)) {
+    missing.push("Passageiros");
+  }
   if (!outbound.origin.trim()) missing.push("Origem da ida");
   if (!outbound.destination.trim()) missing.push("Destino da ida");
   if (!outbound.originTime.trim()) missing.push("Horário de saída da ida");
@@ -100,7 +139,7 @@ export function validateBudgetData(data: BudgetData): string | null {
     return `Preencha os campos obrigatórios antes de gerar a mensagem: ${missing.join(", ")}.`;
   }
 
-  if (!data.totalPrice.trim()) {
+  if (!formatBudgetPrice(data.totalPrice) && !formatBudgetPrice(data.porPrice)) {
     return "Preencha o valor total antes de gerar a mensagem.";
   }
 

@@ -1,0 +1,35 @@
+{
+  "name": "smiles_gol_real_ocr",
+  "company": "smiles_gol",
+  "source_type": "smiles_gol_miles",
+  "raw_text_lines": [
+    "Smiles",
+    "Resumo do pedido",
+    "42.000 milhas + R$ 132,44",
+    "Taxas da viagem R$ 132,44",
+    "Passagem de ida",
+    "ter., 14/07/2026",
+    "CNF 07:10",
+    "MCZ 09:35",
+    "Voo GOL direto",
+    "Passagem de volta",
+    "dom., 19/07/2026",
+    "MCZ 17:00",
+    "CNF 19:25",
+    "Voo GOL direto"
+  ],
+  "expected": {
+    "origem": "Belo Horizonte",
+    "destino": "Maceió",
+    "data_ida": "14/07/2026",
+    "data_volta": "19/07/2026",
+    "horario_ida_saida": "07:10",
+    "horario_ida_chegada": "09:35",
+    "horario_volta_saida": "17:00",
+    "horario_volta_chegada": "19:25",
+    "tipo_ida": "DIRETO",
+    "tipo_volta": "DIRETO",
+    "milhas": 42000,
+    "taxa": 132.44
+  }
+}

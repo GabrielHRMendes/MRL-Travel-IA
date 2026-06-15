@@ -8,10 +8,10 @@ export default function ErrorMessage({ error }: ErrorMessageProps) {
   if (!error) return null;
 
   return (
-    <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-2xl animate-fade-in">
-      <div className="p-1 rounded-lg bg-red-100 mt-0.5">
+    <div className="flex animate-fade-in items-start gap-3 rounded-2xl border border-red-400/30 bg-red-500/10 p-4">
+      <div className="mt-0.5 rounded-lg bg-red-500/10 p-1">
         <svg
-          className="w-4 h-4 text-[#DC2626]"
+          className="h-4 w-4 text-red-300"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -24,7 +24,7 @@ export default function ErrorMessage({ error }: ErrorMessageProps) {
           />
         </svg>
       </div>
-      <p className="text-sm text-[#DC2626] font-medium leading-relaxed">
+      <p className="text-sm font-medium leading-relaxed text-red-300">
         {error}
       </p>
     </div>

@@ -125,7 +125,7 @@ export default function ExportButtons({
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
         <button
-          className={`${buttonClass} bg-[#0B3D91] text-white hover:shadow-lg hover:shadow-[#0B3D91]/20`}
+          className={`${buttonClass} bg-[#0EA5E9] text-white hover:bg-[#38BDF8] hover:shadow-lg hover:shadow-[#38BDF8]/20`}
           disabled={isBusy}
           onClick={handleCopyImage}
           type="button"
@@ -134,7 +134,7 @@ export default function ExportButtons({
           {busyAction === "copy-image" ? "Copiando..." : "Copiar como imagem"}
         </button>
         <button
-          className={`${buttonClass} border border-[#0B3D91]/20 bg-white text-[#0B3D91] hover:bg-[#0B3D91] hover:text-white`}
+          className={`${buttonClass} border border-[#314158] bg-[#172338] text-slate-100 hover:border-[#38BDF8]/60 hover:bg-[#22324D]`}
           disabled={isBusy || !textToCopy}
           onClick={handleCopyText}
           type="button"
@@ -143,7 +143,7 @@ export default function ExportButtons({
           {busyAction === "copy-text" ? "Copiando..." : "Copiar texto"}
         </button>
         <button
-          className={`${buttonClass} bg-gradient-to-r from-[#16A34A] to-[#15803d] text-white hover:shadow-lg hover:shadow-[#16A34A]/20`}
+          className={`${buttonClass} bg-[#16A34A] text-white hover:bg-[#22C55E] hover:shadow-lg hover:shadow-[#22C55E]/20`}
           disabled={isBusy}
           onClick={handleExportPng}
           type="button"
@@ -152,7 +152,7 @@ export default function ExportButtons({
           {busyAction === "png" ? "Baixando..." : "Baixar PNG"}
         </button>
         <button
-          className={`${buttonClass} border border-slate-200 bg-white text-slate-700 hover:border-[#0B3D91]/30 hover:text-[#0B3D91]`}
+          className={`${buttonClass} border border-[#314158] bg-[#172338] text-slate-100 hover:border-[#38BDF8]/60 hover:bg-[#22324D]`}
           disabled={isBusy}
           onClick={handleExportPdf}
           type="button"
@@ -170,8 +170,8 @@ export default function ExportButtons({
         <div
           className={`flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
             feedback.type === "success"
-              ? "bg-[#16A34A]/10 text-[#15803d]"
-              : "bg-red-50 text-red-600"
+              ? "border border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
+              : "border border-red-400/30 bg-red-500/10 text-red-300"
           }`}
         >
           {feedback.type === "success" ? (

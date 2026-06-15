@@ -1,11 +1,21 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from typing import Optional, Union
 
 
 class HotelDoData(BaseModel):
     destino: str = ""
     periodo: str = ""
     quantidade_passageiros: int = 0
+    adultsCount: int = 0
+    childrenCount: int = 0
+    infantsCount: int = 0
+    passengersTotal: int = 0
+    passengersCount: int = 0
+    passengersLabel: str = ""
+    carryOnBags: str = ""
+    personalItems: str = ""
     airline: str = ""
+    mainAirline: str = ""
     airline_ida: str = ""
     data_ida: str = ""
     origem_ida: str = ""
@@ -13,6 +23,7 @@ class HotelDoData(BaseModel):
     destino_ida: str = ""
     horario_chegada_ida: str = ""
     tipo_voo_ida: str = ""
+    flightNumber_ida: str = ""
     airline_volta: str = ""
     data_volta: str = ""
     origem_volta: str = ""
@@ -20,9 +31,42 @@ class HotelDoData(BaseModel):
     destino_volta: str = ""
     horario_chegada_volta: str = ""
     tipo_voo_volta: str = ""
+    flightNumber_volta: str = ""
     hotel: str = ""
     alimentacao: str = ""
     quarto: str = ""
+    checkInDate: str = ""
+    checkOutDate: str = ""
+    checkInTime: str = ""
+    checkOutTime: str = ""
+    originCommercial: str = ""
+    destinationCommercial: str = ""
+    nights: int = 0
+    transferDetected: bool = False
     translado_incluso: bool = False
+    transferIncluded: bool = False
+    transferIncludedSource: str = "default"
+    transferDescription: str = ""
+    transferOutboundDate: str = ""
+    transferOutboundTime: str = ""
+    transferReturnDate: str = ""
+    transferReturnTime: str = ""
+    transferDescriptionCandidate: str = ""
+    transferOutboundDateCandidate: str = ""
+    transferOutboundTimeCandidate: str = ""
+    transferReturnDateCandidate: str = ""
+    transferReturnTimeCandidate: str = ""
     valor_total: str = ""
+    totalPrice: Union[str, float] = ""
     parcelas: int = 10
+    isEventQuote: bool = False
+    eventDistanceValue: Optional[float] = None
+    eventDistanceUnit: str = "m"
+    eventDistanceLabel: str = ""
+    outboundFlight: dict = Field(default_factory=dict)
+    returnFlight: dict = Field(default_factory=dict)
+    destination: str = ""
+    period: str = ""
+    passengers: str = ""
+    mealPlan: str = ""
+    room: str = ""

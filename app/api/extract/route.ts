@@ -30,6 +30,7 @@ type PythonExtractorResponse = {
   }>;
   warning?: string | null;
   data?: Record<string, unknown>;
+  debug?: Record<string, unknown>;
   error?: string;
 };
 
@@ -56,6 +57,12 @@ export async function POST(request: NextRequest) {
     const mode = String(incomingFormData.get("mode") || "ORÇAMENTO");
     const message = String(incomingFormData.get("message") || "");
     const text = String(incomingFormData.get("text") || "");
+    const rawTextInput = String(incomingFormData.get("raw_text_input") || "");
+    const manualText =
+      [rawTextInput, text, message].find((value) => value.trim())?.trim() || "";
+    const airlineMode = String(incomingFormData.get("airline_mode") || "");
+    const debug = String(incomingFormData.get("debug") || "");
+    const link = String(incomingFormData.get("link") || "");
     const legacyFile = incomingFormData.get("file");
     const filesFromMulti = incomingFormData
       .getAll("files")
@@ -85,15 +92,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (
-      !hasFile &&
-      agentId !== "hotel_do" &&
-      !(agentId === "orcamento_viagem_whatsapp" && message.trim())
-    ) {
+    if (!hasFile && !manualText.trim()) {
       return NextResponse.json(
         {
           success: false,
-          error: "Envie pelo menos um arquivo ou informe os dados manualmente.",
+          error: "Envie um arquivo ou cole o texto da cotação.",
         },
         { status: 400 }
       );
@@ -122,37 +125,28 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    console.log(
-      "Arquivos recebidos no Next:",
-      dedupedFiles.map((file) => ({
-        name: file.name,
-        size: file.size,
-        type: file.type,
-      }))
-    );
-
-    if (agentId === "hotel_do" && !hasFile && !text.trim() && !message.trim()) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Envie um arquivo ou cole um texto para extrair.",
-        },
-        { status: 400 }
-      );
-    }
-
     const extractorUrl = process.env.EXTRACTOR_URL || "http://localhost:8000";
     const endpoint =
       agentId === "orcamento_viagem_whatsapp"
         ? `${extractorUrl}/extract/budget`
         : agentId === "hotel_do"
           ? `${extractorUrl}/extract/hotel-do`
-          : `${extractorUrl}/extract/checkin`;
+          : agentId === "especialista_emissoes_vip"
+            ? `${extractorUrl}/extract/emissoes-vip`
+            : agentId === "editor_promocoes_pontos"
+              ? `${extractorUrl}/extract/promocoes-pontos`
+              : `${extractorUrl}/extract/checkin`;
 
     const outboundFormData = new FormData();
 
     if (hasFile) {
-      if (agentId === "orcamento_viagem_whatsapp" || agentId === "hotel_do") {
+      if (
+        agentId === "orcamento_viagem_whatsapp" ||
+        agentId === "hotel_do" ||
+        agentId === "especialista_emissoes_vip" ||
+        agentId === "editor_promocoes_pontos" ||
+        agentId === "checkin_mrl"
+      ) {
         for (const file of dedupedFiles) {
           outboundFormData.append("files", file, file.name);
         }
@@ -161,14 +155,31 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    outboundFormData.append("message", message);
+    outboundFormData.append("message", manualText);
+    outboundFormData.append("text", manualText);
+    outboundFormData.append("raw_text_input", manualText);
+
+    if (debug) {
+      outboundFormData.append("debug", debug);
+    }
 
     if (agentId === "orcamento_viagem_whatsapp") {
       outboundFormData.append("mode", mode);
     }
 
     if (agentId === "hotel_do") {
-      outboundFormData.append("text", text || message);
+      outboundFormData.append("text", manualText);
+    }
+
+    if (agentId === "especialista_emissoes_vip") {
+      outboundFormData.append("airline_mode", airlineMode || mode);
+      outboundFormData.append("mode", airlineMode || mode);
+      outboundFormData.append("text", manualText);
+    }
+
+    if (agentId === "editor_promocoes_pontos") {
+      outboundFormData.append("text", manualText);
+      outboundFormData.append("link", link);
     }
 
     const response = await fetchWithTimeout(endpoint, {
@@ -177,7 +188,6 @@ export async function POST(request: NextRequest) {
     });
 
     const result = (await response.json()) as PythonExtractorResponse;
-    console.log("Resposta Python:", result);
 
     if (!response.ok || !result.success) {
       return NextResponse.json(
@@ -198,6 +208,7 @@ export async function POST(request: NextRequest) {
       rawTexts: result.rawTexts || result.raw_texts || [],
       raw_texts: result.raw_texts || result.rawTexts || [],
       data: result.data || {},
+      debug: result.debug,
     });
   } catch (error) {
     const message =

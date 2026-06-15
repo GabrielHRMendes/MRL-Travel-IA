@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AgentConfig, ExtractResponse } from "@/types/agent";
+import { AgentConfig, ExtractResponse, ExtractionDebug } from "@/types/agent";
 import {
   BudgetData,
   BudgetMode,
@@ -11,6 +11,7 @@ import type { IncludedItem, IncludedItemKey } from "@/types/proposal";
 import { CheckinData } from "@/types/checkin";
 import { HotelDoData, createEmptyHotelDoData } from "@/types/hotelDo";
 import { getEmptyCheckinData } from "@/lib/defaults";
+import { normalizeCurrencyValue, type CurrencyValue } from "@/lib/currency";
 import {
   generateBudgetMessage,
   validateBudgetData,
@@ -39,8 +40,13 @@ import FileUpload from "./FileUpload";
 import BudgetFieldsForm from "./BudgetFieldsForm";
 import CheckinFieldsForm from "./CheckinFieldsForm";
 import HotelDoFieldsForm from "./HotelDoFieldsForm";
+import EmissoesVipAgentForm from "./EmissoesVipAgentForm";
+import IddasAgentForm from "./IddasAgentForm";
+import PromocoesPontosAgentForm from "./PromocoesPontosAgentForm";
 import ResultBox from "./ResultBox";
 import ErrorMessage from "./ErrorMessage";
+import ExtractionDiagnosticsPanel from "./ExtractionDiagnosticsPanel";
+import HybridTextInput from "./shared/HybridTextInput";
 import IncludedItemsSelector from "./proposal/IncludedItemsSelector";
 import VisualProposal from "./proposal/VisualProposal";
 
@@ -91,10 +97,18 @@ function getDefaultBudgetMode(mode?: string): BudgetMode {
   return mode === "GRUPO" ? "GRUPO" : "ORÇAMENTO";
 }
 
+function normalizeExtractedCurrency(value: CurrencyValue) {
+  const parsed = normalizeCurrencyValue(value);
+  return parsed ?? value ?? "";
+}
+
 export default function AgentForm({ agent }: AgentFormProps) {
   const isBudget = agent.id === "orcamento_viagem_whatsapp";
   const isCheckin = agent.id === "checkin_mrl";
   const isHotelDo = agent.id === "hotel_do";
+  const isEmissoesVip = agent.id === "especialista_emissoes_vip";
+  const isPromocoesPontos = agent.id === "editor_promocoes_pontos";
+  const isIddas = agent.id === "importar_bilhete_iddas";
   const supportsVisualProposal = isBudget || isHotelDo;
 
   const [selectedMode, setSelectedMode] = useState<string | undefined>(
@@ -118,6 +132,8 @@ export default function AgentForm({ agent }: AgentFormProps) {
   );
   const [rawText, setRawText] = useState("");
   const [rawTextItems, setRawTextItems] = useState<RawTextItem[]>([]);
+  const [diagnosticsDebug, setDiagnosticsDebug] =
+    useState<ExtractionDebug | null>(null);
   const [output, setOutput] = useState("");
   const [includedItems, setIncludedItems] = useState<IncludedItem[]>(
     defaultIncludedItems.map((item) => ({ ...item }))
@@ -170,6 +186,34 @@ export default function AgentForm({ agent }: AgentFormProps) {
   };
 
   const handleBudgetDataChange = (nextData: BudgetData) => {
+    if (nextData.usedDiscountCoupon !== budgetData.usedDiscountCoupon) {
+      setDiagnosticsDebug((currentDebug) => {
+        if (!currentDebug) return currentDebug;
+
+        return {
+          ...currentDebug,
+          field_trace: {
+            ...currentDebug.field_trace,
+            usedDiscountCoupon: {
+              label: "Cupom usado",
+              status: "found",
+              value: nextData.usedDiscountCoupon,
+              matched_text: "",
+              source_type: "manual_input",
+              source_label: "Edição manual",
+              raw_present: false,
+              parser_found: true,
+              frontend_received: true,
+              attempted_strategy: nextData.usedDiscountCoupon
+                ? "Marcado manualmente pelo usuário."
+                : "Desmarcado manualmente pelo usuário.",
+              failure_reason: "",
+            },
+          },
+        };
+      });
+    }
+
     setBudgetData(nextData);
     setIncludedItems((currentItems) =>
       syncIncludedItemsWithBudgetData(
@@ -230,6 +274,11 @@ export default function AgentForm({ agent }: AgentFormProps) {
     setError(null);
     setRawText("");
     setRawTextItems([]);
+    setDiagnosticsDebug(null);
+  };
+
+  const handleFilesAddedFromText = (incomingFiles: File[]) => {
+    handleFilesChange([...files, ...incomingFiles]);
   };
 
   const handleClear = () => {
@@ -241,6 +290,7 @@ export default function AgentForm({ agent }: AgentFormProps) {
     setStep("upload");
     setRawText("");
     setRawTextItems([]);
+    setDiagnosticsDebug(null);
     setWarning(null);
     setIsVisualProposalEnabled(false);
     setManualIncludedKeys([]);
@@ -265,15 +315,13 @@ export default function AgentForm({ agent }: AgentFormProps) {
       setOutput("");
       setIsVisualProposalEnabled(false);
       setManualIncludedKeys([]);
+      setDiagnosticsDebug(null);
 
       const hasFiles = files.length > 0;
+      const manualText = message.trim();
 
-      if (!hasFiles && !isHotelDo && !(isBudget && message.trim())) {
-        throw new Error("Envie pelo menos um arquivo ou informe os dados manualmente.");
-      }
-
-      if (isHotelDo && !hasFiles && !message.trim()) {
-        throw new Error("Envie um arquivo ou cole um texto antes de extrair.");
+      if (!hasFiles && !manualText) {
+        throw new Error("Envie um arquivo ou cole o texto da cotação.");
       }
 
       if (isBudget && agent.hasModeSelector && !selectedMode) {
@@ -282,8 +330,9 @@ export default function AgentForm({ agent }: AgentFormProps) {
 
       const formData = new FormData();
       formData.append("agent_id", agent.id);
-      formData.append("message", message.trim());
-      formData.append("text", message.trim());
+      formData.append("message", manualText);
+      formData.append("text", manualText);
+      formData.append("raw_text_input", manualText);
 
       for (const selectedFile of files) {
         formData.append("files", selectedFile);
@@ -302,7 +351,6 @@ export default function AgentForm({ agent }: AgentFormProps) {
         body: formData,
       });
       const result = (await response.json()) as ExtractResponse;
-      console.log("Resultado /api/extract:", result);
 
       if (!response.ok || !result.success) {
         throw new Error(result.error || "Nao foi possivel extrair os dados.");
@@ -310,13 +358,11 @@ export default function AgentForm({ agent }: AgentFormProps) {
 
       const extractedText = result.rawText || result.raw_text || "";
       const extractedTextItems = result.rawTexts || result.raw_texts || [];
-      console.log("rawText recebido:", result.rawText);
-      console.log("raw_text recebido:", result.raw_text);
-      console.log("extractedText final:", extractedText);
 
       const dataObj = (result.data || {}) as Record<string, unknown>;
       setRawText(extractedText);
       setRawTextItems(extractedTextItems);
+      setDiagnosticsDebug(supportsVisualProposal ? result.debug || null : null);
 
       if (isBudget) {
         const mode = getDefaultBudgetMode(selectedMode);
@@ -324,6 +370,24 @@ export default function AgentForm({ agent }: AgentFormProps) {
         const nextBudgetData = {
           ...createEmptyBudgetData(mode),
           ...extracted,
+          totalPrice: normalizeExtractedCurrency(extracted.totalPrice),
+          dePrice: normalizeExtractedCurrency(extracted.dePrice),
+          porPrice: normalizeExtractedCurrency(extracted.porPrice),
+          discountAmount: normalizeExtractedCurrency(extracted.discountAmount),
+          basePackagePrice: normalizeExtractedCurrency(extracted.basePackagePrice),
+          chargesPrice: normalizeExtractedCurrency(extracted.chargesPrice),
+          boardingTaxPrice: normalizeExtractedCurrency(extracted.boardingTaxPrice),
+          originalTotalPrice: normalizeExtractedCurrency(extracted.originalTotalPrice),
+          couponDiscountValue: normalizeExtractedCurrency(extracted.couponDiscountValue),
+          promotionalBasePrice: normalizeExtractedCurrency(extracted.promotionalBasePrice),
+          finalPrice: normalizeExtractedCurrency(extracted.finalPrice),
+          pricePerPerson: normalizeExtractedCurrency(extracted.pricePerPerson),
+          usedDiscountCoupon: Boolean(
+            extracted.usedDiscountCoupon ?? extracted.usedCouponDiscount
+          ),
+          usedCouponDiscount: Boolean(
+            extracted.usedCouponDiscount ?? extracted.usedDiscountCoupon
+          ),
           mode,
         };
 
@@ -341,6 +405,8 @@ export default function AgentForm({ agent }: AgentFormProps) {
         const nextHotelDoData = {
           ...createEmptyHotelDoData(),
           ...extracted,
+          valor_total: normalizeExtractedCurrency(extracted.valor_total),
+          totalPrice: normalizeExtractedCurrency(extracted.totalPrice),
         };
 
         setHotelDoData(nextHotelDoData);
@@ -377,6 +443,7 @@ export default function AgentForm({ agent }: AgentFormProps) {
 
       setRawText("");
       setRawTextItems([]);
+      setDiagnosticsDebug(null);
       setStep("review");
     } finally {
       setIsExtracting(false);
@@ -449,12 +516,25 @@ export default function AgentForm({ agent }: AgentFormProps) {
   };
 
   const isLoading = isExtracting || isGenerating;
+  const canExtract = files.length > 0 || message.trim().length > 0;
+
+  if (isEmissoesVip) {
+    return <EmissoesVipAgentForm agent={agent} />;
+  }
+
+  if (isPromocoesPontos) {
+    return <PromocoesPontosAgentForm agent={agent} />;
+  }
+
+  if (isIddas) {
+    return <IddasAgentForm agent={agent} />;
+  }
 
   return (
     <div className="animate-fade-in space-y-8">
       <div className="space-y-2">
-        <h2 className="text-2xl font-bold text-[#0B3D91]">{agent.title}</h2>
-        <p className="text-sm leading-relaxed text-slate-500">
+        <h2 className="text-2xl font-bold text-[#38BDF8]">{agent.title}</h2>
+        <p className="text-sm leading-relaxed text-[#C7D2E1]">
           {agent.description}
         </p>
       </div>
@@ -467,7 +547,7 @@ export default function AgentForm({ agent }: AgentFormProps) {
         }
       >
         <div className="min-w-0 space-y-6">
-      <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/80 p-6 shadow-xl shadow-slate-200/50 backdrop-blur-sm md:p-8">
+      <div className="space-y-6 rounded-3xl border border-[#314158] bg-[#172338]/95 p-6 shadow-[0_18px_45px_rgba(0,0,0,0.28)] backdrop-blur-sm md:p-8">
         {agent.hasModeSelector && agent.modes && agent.modes.length > 0 && (
           <ModeSelector
             modes={agent.modes}
@@ -500,30 +580,24 @@ export default function AgentForm({ agent }: AgentFormProps) {
           onFilesChange={handleFilesChange}
         />
 
-        <div className="space-y-2">
-          <label className="block text-sm font-semibold text-[#344054]">
-            Texto complementar{" "}
-            <span className="font-normal text-slate-400">(opcional)</span>
-          </label>
-          <textarea
-            className="w-full resize-none rounded-2xl border border-slate-200 bg-[#F7F8FA] px-4 py-3 text-sm text-[#344054] placeholder:text-slate-400 transition-all duration-300 focus:border-[#0B3D91]/50 focus:outline-none focus:ring-2 focus:ring-[#0B3D91]/30"
-            onChange={(event) => setMessage(event.target.value)}
-            placeholder={agent.textPlaceholder}
-            rows={isHotelDo ? 5 : 3}
-            value={message}
-          />
-        </div>
+        <HybridTextInput
+          onChange={setMessage}
+          onFilesAdded={handleFilesAddedFromText}
+          rows={isHotelDo ? 5 : 4}
+          value={message}
+        />
 
         {step === "upload" && (
           <div className="flex flex-col gap-3 sm:flex-row">
             <button
               className={`inline-flex flex-1 items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-bold transition-all duration-300 ease-out ${
-                isExtracting
-                  ? "cursor-not-allowed bg-[#0B3D91]/70 text-white/80"
-                  : "bg-gradient-to-r from-[#0B3D91] to-[#1a5bc4] text-white hover:scale-[1.01] hover:shadow-xl hover:shadow-[#0B3D91]/30 active:scale-[0.99]"
+                  isLoading || !canExtract
+                  ? "cursor-not-allowed bg-[#0EA5E9]/60 text-white/70"
+                  : "bg-[#0EA5E9] text-white hover:scale-[1.01] hover:bg-[#38BDF8] hover:shadow-xl hover:shadow-[#38BDF8]/20 active:scale-[0.99]"
               }`}
-              disabled={isLoading}
+              disabled={isLoading || !canExtract}
               onClick={handleExtract}
+              title={!canExtract ? "Envie um arquivo ou cole o texto da cotação." : undefined}
             >
               {isExtracting ? (
                 <>
@@ -559,7 +633,7 @@ export default function AgentForm({ agent }: AgentFormProps) {
               )}
             </button>
             <button
-              className="rounded-2xl border border-slate-200 bg-white px-6 py-3.5 text-sm font-semibold text-[#344054] transition-all duration-300 hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-2xl border border-[#314158] bg-[#172338] px-6 py-3.5 text-sm font-semibold text-slate-100 transition-all duration-300 hover:border-[#38BDF8]/60 hover:bg-[#22324D] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={isLoading}
               onClick={handleClear}
             >
@@ -570,11 +644,11 @@ export default function AgentForm({ agent }: AgentFormProps) {
       </div>
 
       {warning && step !== "upload" && (
-        <div className="animate-fade-in rounded-2xl border border-amber-200 bg-amber-50 p-4">
+        <div className="animate-fade-in rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 rounded-lg bg-amber-100 p-1">
+            <div className="mt-0.5 rounded-lg bg-amber-500/10 p-1">
               <svg
-                className="h-4 w-4 text-amber-600"
+                className="h-4 w-4 text-amber-300"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -587,7 +661,7 @@ export default function AgentForm({ agent }: AgentFormProps) {
                 />
               </svg>
             </div>
-            <p className="text-sm font-medium leading-relaxed text-amber-700">
+            <p className="text-sm font-medium leading-relaxed text-amber-300">
               {warning}
             </p>
           </div>
@@ -596,23 +670,23 @@ export default function AgentForm({ agent }: AgentFormProps) {
 
       {step !== "upload" && (
         <details className="group">
-          <summary className="cursor-pointer text-xs text-slate-400 transition-colors hover:text-slate-600">
+          <summary className="cursor-pointer text-xs text-[#93A4B8] transition-colors hover:text-[#38BDF8]">
             Texto extraido {rawTextItems.length > 1 ? "dos arquivos" : "do arquivo"}
           </summary>
           {rawTextItems.length > 0 && (
-            <p className="mt-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs font-medium text-slate-500">
+            <p className="mt-2 rounded-xl border border-[#314158] bg-[#0D1728] p-3 text-xs font-medium text-[#C7D2E1]">
               Arquivos processados: {rawTextItems.length}
             </p>
           )}
           {rawText && rawText.trim() ? (
             <textarea
-              className="mt-2 w-full resize-none rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500 focus:outline-none"
+              className="mt-2 w-full resize-none rounded-xl border border-[#314158] bg-[#0D1728] p-3 text-xs text-[#DCE7F5] focus:outline-none"
               readOnly
               rows={6}
               value={rawText}
             />
           ) : (
-            <p className="mt-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">
+            <p className="mt-2 rounded-xl border border-[#314158] bg-[#0D1728] p-3 text-xs text-[#C7D2E1]">
               Nenhum texto foi identificado automaticamente.
             </p>
           )}
@@ -621,13 +695,13 @@ export default function AgentForm({ agent }: AgentFormProps) {
               {rawTextItems.map((item, index) => (
                 <details
                   key={`${item.filename}-${index}`}
-                  className="rounded-xl border border-slate-100 bg-white p-3"
+                  className="rounded-xl border border-[#314158] bg-[#111C2E] p-3"
                 >
-                  <summary className="cursor-pointer text-xs font-semibold text-slate-500">
+                  <summary className="cursor-pointer text-xs font-semibold text-[#C7D2E1]">
                     Arquivo {index + 1}: {item.filename} [{item.source_type}]
                   </summary>
                   <textarea
-                    className="mt-2 w-full resize-none rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500 focus:outline-none"
+                    className="mt-2 w-full resize-none rounded-lg border border-[#314158] bg-[#0D1728] p-3 text-xs text-[#DCE7F5] focus:outline-none"
                     readOnly
                     rows={4}
                     value={item.raw_text}
@@ -637,6 +711,10 @@ export default function AgentForm({ agent }: AgentFormProps) {
             </div>
           )}
         </details>
+      )}
+
+      {supportsVisualProposal && step !== "upload" && (
+        <ExtractionDiagnosticsPanel debug={diagnosticsDebug} />
       )}
 
       {step !== "upload" && (
@@ -668,8 +746,8 @@ export default function AgentForm({ agent }: AgentFormProps) {
             <button
               className={`inline-flex flex-1 items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-bold transition-all duration-300 ease-out ${
                 isGenerating
-                  ? "cursor-not-allowed bg-[#0B3D91]/70 text-white/80"
-                  : "bg-gradient-to-r from-[#0B3D91] to-[#1a5bc4] text-white hover:scale-[1.01] hover:shadow-xl hover:shadow-[#0B3D91]/30 active:scale-[0.99]"
+                  ? "cursor-not-allowed bg-[#0EA5E9]/60 text-white/70"
+                  : "bg-[#0EA5E9] text-white hover:scale-[1.01] hover:bg-[#38BDF8] hover:shadow-xl hover:shadow-[#38BDF8]/20 active:scale-[0.99]"
               }`}
               disabled={isLoading}
               onClick={handleGenerate}
@@ -709,7 +787,7 @@ export default function AgentForm({ agent }: AgentFormProps) {
             </button>
             {supportsVisualProposal && (
               <button
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#F97316] to-[#ea580c] px-6 py-3.5 text-sm font-bold text-white transition-all duration-300 ease-out hover:scale-[1.01] hover:shadow-xl hover:shadow-[#F97316]/25 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[#2EA7F0] bg-[#123A68] px-6 py-3.5 text-sm font-bold text-white transition-all duration-300 ease-out hover:scale-[1.01] hover:bg-[#0EA5E9] hover:shadow-xl hover:shadow-[#38BDF8]/20 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                 disabled={isLoading}
                 onClick={handleGenerateVisualProposal}
               >
@@ -730,7 +808,7 @@ export default function AgentForm({ agent }: AgentFormProps) {
               </button>
             )}
             <button
-              className="rounded-2xl border border-slate-200 bg-white px-6 py-3.5 text-sm font-semibold text-[#344054] transition-all duration-300 hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-2xl border border-[#314158] bg-[#172338] px-6 py-3.5 text-sm font-semibold text-slate-100 transition-all duration-300 hover:border-[#38BDF8]/60 hover:bg-[#22324D] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={isLoading}
               onClick={handleClear}
             >
@@ -750,7 +828,7 @@ export default function AgentForm({ agent }: AgentFormProps) {
             {visualProposalData ? (
               <VisualProposal data={visualProposalData} />
             ) : (
-              <div className="rounded-3xl border border-dashed border-slate-300 bg-white/70 p-6 text-sm font-medium leading-relaxed text-slate-500 shadow-sm">
+              <div className="rounded-3xl border border-dashed border-[#35506D] bg-[#111C2E]/85 p-6 text-sm font-medium leading-relaxed text-[#93A4B8] shadow-[0_12px_35px_rgba(0,0,0,0.22)]">
                 Preencha os dados e clique em Gerar proposta visual para visualizar a proposta aqui.
               </div>
             )}

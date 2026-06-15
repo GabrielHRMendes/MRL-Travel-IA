@@ -13,7 +13,7 @@ export default function AgentTabs({
   onSelectAgent,
 }: AgentTabsProps) {
   return (
-    <div className="flex gap-1 p-1 bg-white/60 backdrop-blur-sm rounded-2xl shadow-sm border border-slate-200/80">
+    <div className="flex flex-wrap gap-1 rounded-2xl border border-[#26364A] bg-[#0B1628]/85 p-1 shadow-[0_12px_35px_rgba(0,0,0,0.22)] backdrop-blur-sm">
       {agentIds.map((id) => {
         const agent = agents[id];
         const isActive = selectedAgentId === id;
@@ -23,11 +23,11 @@ export default function AgentTabs({
             key={id}
             onClick={() => onSelectAgent(id)}
             className={`
-              relative flex-1 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ease-out
+              relative min-w-[150px] flex-1 px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ease-out
               ${
                 isActive
-                  ? "bg-gradient-to-r from-[#0B3D91] to-[#1a5bc4] text-white shadow-lg shadow-[#0B3D91]/25 scale-[1.02]"
-                  : "text-[#344054] hover:bg-slate-100/80 hover:text-[#0B3D91]"
+                  ? "border border-[#2EA7F0] bg-[#123A68] text-white shadow-lg shadow-[#38BDF8]/15 scale-[1.02]"
+                  : "border border-transparent bg-[#0F1A2C] text-slate-300 hover:border-[#314158] hover:bg-[#172338] hover:text-[#38BDF8]"
               }
             `}
           >
@@ -58,6 +58,48 @@ export default function AgentTabs({
                     strokeLinejoin="round"
                     strokeWidth={2}
                     d="M3 21v-9a2 2 0 012-2h14a2 2 0 012 2v9M3 10l9-7 9 7M9 21v-6h6v6"
+                  />
+                </svg>
+              ) : id === "especialista_emissoes_vip" ? (
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M10.5 6h9m-9 6h9m-9 6h9M4.5 6h.01M4.5 12h.01M4.5 18h.01"
+                  />
+                </svg>
+              ) : id === "editor_promocoes_pontos" ? (
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 8c-2.21 0-4 1.12-4 2.5S9.79 13 12 13s4-1.12 4-2.5S14.21 8 12 8zm0 5v5m-7-7v6c0 2.21 3.13 4 7 4s7-1.79 7-4v-6M5 10.5C5 8.29 8.13 6.5 12 6.5s7 1.79 7 4"
+                  />
+                </svg>
+              ) : id === "importar_bilhete_iddas" ? (
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15 5v2m0 4v2m0 4v2M5 5h14a2 2 0 012 2v3a2 2 0 010 4v3a2 2 0 01-2 2H5a2 2 0 01-2-2v-3a2 2 0 010-4V7a2 2 0 012-2z"
                   />
                 </svg>
               ) : (

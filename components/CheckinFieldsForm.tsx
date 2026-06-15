@@ -8,29 +8,46 @@ type Props = {
 };
 
 const inputClass =
-  "w-full rounded-xl border border-slate-200 bg-[#F7F8FA] px-3 py-2.5 text-sm text-[#344054] focus:outline-none focus:ring-2 focus:ring-[#0B3D91]/30 focus:border-[#0B3D91]/50 transition-all duration-200";
+  "w-full rounded-xl border border-[#324156] bg-[#111C2E] px-3 py-2.5 text-sm text-slate-100 placeholder:text-[#7F91A8] transition-all duration-200 focus:border-[#38BDF8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]/25";
 const selectClass =
-  "w-full rounded-xl border border-slate-200 bg-[#F7F8FA] px-3 py-2.5 text-sm text-[#344054] focus:outline-none focus:ring-2 focus:ring-[#0B3D91]/30 focus:border-[#0B3D91]/50 transition-all duration-200 appearance-none";
-const labelClass = "block text-xs font-semibold text-[#344054] mb-1";
+  "w-full appearance-none rounded-xl border border-[#324156] bg-[#111C2E] px-3 py-2.5 text-sm text-slate-100 transition-all duration-200 focus:border-[#38BDF8] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]/25";
+const labelClass = "block text-xs font-semibold text-[#C7D2E1] mb-1";
 
 export default function CheckinFieldsForm({ data, onChange }: Props) {
   const update = <K extends keyof CheckinData>(key: K, value: CheckinData[K]) =>
     onChange({ ...data, [key]: value });
+  const passengers = data.passengers || [];
+  const normalizedFlightType =
+    String(data.flightType).toLowerCase() === "internacional"
+      ? "internacional"
+      : "nacional";
+  const selectPassenger = (index: number) => {
+    const passenger = passengers[index];
+    if (!passenger) {
+      return;
+    }
+    onChange({
+      ...data,
+      passengerName: passenger.name || data.passengerName,
+      seat: passenger.seat || data.seat,
+      sequence: passenger.sequence || data.sequence,
+    });
+  };
 
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex items-center gap-2 mb-2">
-        <div className="p-1.5 rounded-lg bg-[#0B3D91]/10">
-          <svg className="w-4 h-4 text-[#0B3D91]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="rounded-lg bg-[#38BDF8]/10 p-1.5">
+          <svg className="h-4 w-4 text-[#38BDF8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
           </svg>
         </div>
-        <h3 className="text-base font-bold text-[#344054]">
+        <h3 className="text-base font-bold text-slate-100">
           Campos extraídos — revise antes de gerar
         </h3>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-5 shadow-sm">
+      <div className="space-y-5 rounded-2xl border border-[#314158] bg-[#172338] p-5 shadow-[0_12px_35px_rgba(0,0,0,0.22)]">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className={labelClass}>Nome do passageiro *</label>
@@ -42,6 +59,51 @@ export default function CheckinFieldsForm({ data, onChange }: Props) {
           </div>
         </div>
 
+        {passengers.length > 1 && (
+          <div className="rounded-xl border border-[#38BDF8]/25 bg-[#0F1B2D] p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#38BDF8]">
+                  Cartões identificados
+                </p>
+                <p className="text-sm text-slate-300">
+                  Selecione o passageiro principal para preencher nome e assento.
+                </p>
+              </div>
+              <span className="rounded-full bg-[#38BDF8]/10 px-3 py-1 text-xs font-bold text-[#7DD3FC]">
+                {passengers.length} passageiros
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {passengers.map((passenger, index) => {
+                const active =
+                  passenger.name === data.passengerName &&
+                  (!passenger.seat || passenger.seat === data.seat);
+                return (
+                  <button
+                    type="button"
+                    key={`${passenger.name}-${passenger.seat}-${index}`}
+                    onClick={() => selectPassenger(index)}
+                    className={`rounded-lg border px-3 py-2 text-left transition ${
+                      active
+                        ? "border-[#38BDF8] bg-[#38BDF8]/15 text-slate-50"
+                        : "border-[#324156] bg-[#111C2E] text-slate-300 hover:border-[#38BDF8]/60"
+                    }`}
+                  >
+                    <span className="block text-sm font-bold">
+                      {index + 1}. {passenger.name || "Passageiro"}
+                    </span>
+                    <span className="text-xs text-slate-400">
+                      Assento {passenger.seat || "não informado"}
+                      {passenger.sequence ? ` | Seq ${passenger.sequence}` : ""}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className={labelClass}>Número do voo *</label>
@@ -49,7 +111,7 @@ export default function CheckinFieldsForm({ data, onChange }: Props) {
           </div>
           <div>
             <label className={labelClass}>Tipo de voo</label>
-            <select value={data.flightType} onChange={(event) => update("flightType", event.target.value as FlightType)} className={selectClass}>
+            <select value={normalizedFlightType} onChange={(event) => update("flightType", event.target.value as FlightType)} className={selectClass}>
               <option value="nacional">Nacional</option>
               <option value="internacional">Internacional</option>
             </select>
@@ -63,7 +125,7 @@ export default function CheckinFieldsForm({ data, onChange }: Props) {
           </div>
         </div>
 
-        <hr className="border-slate-100" />
+        <hr className="border-[#26364A]" />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -84,7 +146,7 @@ export default function CheckinFieldsForm({ data, onChange }: Props) {
           </div>
         </div>
 
-        <hr className="border-slate-100" />
+        <hr className="border-[#26364A]" />
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div>
